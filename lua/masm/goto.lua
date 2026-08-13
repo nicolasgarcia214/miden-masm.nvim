@@ -409,7 +409,9 @@ local function reference_target(index, buftext, bufpath)
     -- for a modified loaded buffer); the def line must come from the same
     -- source, or unsaved edits above it would silently make the scan
     -- describe whatever symbol sits on that disk line instead.
-    local def_text = (target.def_path == bufpath and buftext) or project_scan.file_text(target.def_path) or ""
+    local def_text = (target.def_path == bufpath and buftext)
+      or project_scan.file_text(target.def_path)
+      or ""
     local def_line = vim.split(def_text, "\n")[target.def_lnum] or ""
     target.kw, target.def_name = strip_pub(def_line):match("^(%a+)%s+(" .. util.IDENT .. ")")
     if not target.def_name then
@@ -428,7 +430,8 @@ local function target_current(target)
   if not target.is_symbol then
     return true
   end
-  local def_line = vim.split(project_scan.file_text(target.def_path) or "", "\n")[target.def_lnum] or ""
+  local def_line = vim.split(project_scan.file_text(target.def_path) or "", "\n")[target.def_lnum]
+    or ""
   return strip_pub(def_line):match("^%a+%s+(" .. util.IDENT .. ")") == target.def_name
 end
 

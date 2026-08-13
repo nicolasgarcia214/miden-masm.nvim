@@ -46,8 +46,7 @@ end
 
 ---@param scan masm.ProjectScan
 local function run(scan)
-  local deadline = scan.sync and math.huge
-    or (uv.hrtime() + (M._slice_ms or SCAN_SLICE_MS) * 1e6)
+  local deadline = scan.sync and math.huge or (uv.hrtime() + (M._slice_ms or SCAN_SLICE_MS) * 1e6)
   while true do
     local i = assert(scan.i)
     if i > #scan.files then

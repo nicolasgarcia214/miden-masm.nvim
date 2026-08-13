@@ -1724,6 +1724,7 @@ local comments_ok, comments_err = pcall(function()
   })
   local missing_path = here .. "/fixtures/app/missing_virtual.masm"
   local indexed = { stale_path, missing_path, reordered_path } -- deliberately unsorted
+  ---@diagnostic disable-next-line: duplicate-set-field
   project.build_index = function()
     return { masm = indexed }
   end

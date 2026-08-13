@@ -861,6 +861,87 @@ check(
 )
 
 ---------------------------------------------------------------------------
+-- engine: @account_procedure implies call-invocation
+---------------------------------------------------------------------------
+
+-- Account procedures are call-invoked; without this inference the
+-- storage_schema.masm regression (returns at depth 20, no `#! Invocation:`
+-- tag) bailed instead of erroring.
+vres = analyze_virtual({
+  "@account_procedure",
+  "proc commitment_leak",
+  "    push.1 push.2 push.3 push.4",
+  "    # => [d, c, b, a, pad(16)]",
+  "end",
+})
+local acct_proc = vres and vres.procs[1]
+check(
+  "account attr: call invocation inferred",
+  acct_proc ~= nil and acct_proc.invocation == "call" and acct_proc.inferred_invocation == true,
+  acct_proc and vim.inspect({ acct_proc.invocation, acct_proc.inferred_invocation }) or "no proc"
+)
+local acct_diag = vres and vres.diagnostics[1]
+check(
+  "account attr: deep return flagged as exit-depth error",
+  vres ~= nil
+    and #vres.diagnostics == 1
+    and acct_diag.code == "exit-depth"
+    and acct_diag.severity == "error"
+    and acct_diag.message:find("call%-invoked") ~= nil,
+  vim.inspect(vres and vres.diagnostics)
+)
+
+-- Depth-neutral account procedures stay silent.
+vres = analyze_virtual({
+  "@account_procedure",
+  "proc commitment_ok",
+  "    swap",
+  "end",
+})
+check("account attr: neutral body silent", vres ~= nil and #vres.diagnostics == 0)
+
+-- An explicit `#! Invocation:` tag always wins over the attribute.
+vres = analyze_virtual({
+  "#! Invocation: exec",
+  "#! Inputs:  [a, b]",
+  "#! Outputs: [b, a]",
+  "@account_procedure",
+  "proc tagged_exec",
+  "    swap",
+  "end",
+})
+local tagged = vres and vres.procs[1]
+check(
+  "account attr: explicit Invocation tag wins",
+  tagged ~= nil and tagged.invocation == "exec" and tagged.inferred_invocation == false,
+  tagged and vim.inspect({ tagged.invocation, tagged.inferred_invocation }) or "no proc"
+)
+
+-- The abi-16 convention check needs an explicitly claimed ABI: an inferred
+-- call proc documented relative to its meaningful arguments is analyzed
+-- (relative mode) but not flagged for the missing padding.
+vres = analyze_virtual({
+  "#! Inputs:  [key]",
+  "#! Outputs: [key]",
+  "@account_procedure",
+  "proc rel_docs",
+  "    dup",
+  "    drop",
+  "end",
+})
+local rel_abi16 = false
+for _, d in ipairs(vres and vres.diagnostics or {}) do
+  if d.code == "abi-16" then
+    rel_abi16 = true
+  end
+end
+check(
+  "account attr: no abi-16 on inferred relative docs",
+  not rel_abi16,
+  vim.inspect(vres and vres.diagnostics)
+)
+
+---------------------------------------------------------------------------
 -- engine: per-procedure memoization
 ---------------------------------------------------------------------------
 

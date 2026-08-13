@@ -314,7 +314,8 @@ Honest list, so you know what you are getting:
 - Stack analysis is a static approximation, not the assembler: absence of
   diagnostics is not a correctness proof. Procedures without a
   `#! Invocation:` doc tag (or a script attribute with a padded 16-element
-  `Inputs:` contract) are skipped -- that includes most kernel-internal code
+  `Inputs:` contract, or an `@account_procedure` attribute, which implies
+  call-invocation) are skipped -- that includes most kernel-internal code
   by design. `begin` entrypoint blocks are always analyzed (they run on the
   16-element physical stack; ending deeper than 16 is an error, since the
   VM caps program stack outputs at 16). `dynexec`/`dyncall` targets and `exec` callees without parseable

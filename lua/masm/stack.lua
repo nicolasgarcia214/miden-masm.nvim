@@ -13,7 +13,7 @@
 --    cell tables when renaming), so recorded per-line snapshots stay valid
 --    and branch simulation can share unchanged cells.
 --  * Two evaluation modes, chosen by the `#! Invocation:` doc tag (or a
---    script attribute): call/syscall/dyncall procs enter at exactly 16 with
+--    script/account attribute): call/syscall/dyncall procs enter at exactly 16 with
 --    the VM's zero-fill floor modeled ("floored"); exec/dynexec procs enter
 --    at their declared Inputs width and anything popped beyond it is drawn
 --    from the caller ("relative", the masm-padding "Danger Zone").
@@ -68,6 +68,7 @@ local M = {}
 ---@field contract table parsed doc contract (masm.stacknotation)
 ---@field attrs string[] `@` attributes above the declaration
 ---@field invocation string? "exec"|"call"|"syscall"|"dyncall"|"dynexec"|"entrypoint"
+---@field inferred_invocation boolean invocation came from an attribute, not a doc tag
 ---@field bailed string? reason the whole proc was not simulated
 ---@field diagnostics masm.StackDiagnostic[]
 ---@field states table<integer, masm.StackState> per-line snapshots
@@ -99,6 +100,16 @@ local SCRIPT_ATTRS = {
   ["@note_script"] = true,
   ["@auth_script"] = true,
   ["@transaction_script"] = true,
+}
+
+-- Attributes that mark a procedure as call-invoked when no explicit
+-- `#! Invocation:` tag is present. Unlike SCRIPT_ATTRS this needs no
+-- doc-shape gate: entry_state already adapts to every call doc style
+-- (floored for padded/absent contracts, relative for meaningful-args
+-- contracts), and the inferred flag keeps abi-16 out of docs whose ABI
+-- the author never claimed.
+local CALL_ATTRS = {
+  ["@account_procedure"] = true,
 }
 
 local FLOORED_INVOCATIONS = { call = true, dyncall = true, syscall = true }
@@ -450,7 +461,10 @@ local function scan_procs(lines, code_lines)
       local inferred = false
       if not invocation then
         for _, a in ipairs(attrs) do
-          if SCRIPT_ATTRS[a] then
+          if CALL_ATTRS[a] then
+            invocation = "call"
+            inferred = true
+          elseif SCRIPT_ATTRS[a] then
             -- Scripts run under the 16/16 dyncall ABI, but only some script
             -- files document the padded stack; others annotate relative to
             -- their meaningful arguments. Infer the floored mode only when
@@ -1748,7 +1762,7 @@ local function analyze_proc(ctx)
     return
   end
   if not proc.invocation then
-    proc.bailed = "no #! Invocation annotation (and no script attribute)"
+    proc.bailed = "no #! Invocation annotation (and no script/account attribute)"
     return
   end
   if proc.same_line_body then
